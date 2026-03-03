@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>위험요인 매칭 게임 (짝 맞추기)</title>
+  <style>
+    :root{
+      --bg:#f6f7fb;
+      --card:#ffffff;
+      --ink:#111827;
+      --muted:#6b7280;
+      --line:#e5e7eb;
+      --good:#10b981;
+      --bad:#ef4444;
+      --accent:#111827;
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background:var(--bg);
+      color:var(--ink);
+    }
+    .wrap{max-width:1100px;margin:0 auto;padding:18px}
+    .top{
+      display:flex; gap:12px; flex-wrap:wrap; align-items:center;
+      margin-bottom:14px;
+    }
+    .panel{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      padding:12px 14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.06);
+      display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    }
+    .panel .stat{display:flex;gap:6px;align-items:baseline}
+    .panel .label{font-size:12px;color:var(--muted)}
+    .panel .value{font-weight:800; font-size:16px}
+    .btn{
+      border:0; border-radius:14px; padding:10px 12px; cursor:pointer;
+      background:#e5e7eb; color:var(--ink); font-weight:700;
+    }
+    .btn.primary{background:var(--accent); color:#fff}
+
+    /* ✅ (1) 안내문 더 잘 보이게 */
+    .hint{
+      margin-left:auto;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      padding:10px 12px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, #ffffff, #f3f4f6);
+      font-size:14px;
+      font-weight:900;
+      color:var(--ink);
+      box-shadow: 0 4px 14px rgba(0,0,0,.06);
+    }
+    .hint .icon{
+      width:28px; height:28px;
+      border-radius:999px;
+      display:grid; place-items:center;
+      background: rgba(17,24,39,.08);
+      font-weight:900;
+    }
+    .hint b{
+      font-weight:900;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* ✅ (2) "시작 버튼을 눌러..." 문구 */
+    .startNote{
+      margin-top:10px;
+      padding:12px 14px;
+      border-radius:16px;
+      border:1px dashed rgba(17,24,39,.25);
+      background: rgba(17,24,39,.04);
+      font-size:14px;
+      font-weight:900;
+      color:var(--ink);
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    .startNote .pill{
+      padding:4px 10px;
+      border-radius:999px;
+      background: var(--accent);
+      color:#fff;
+      font-size:12px;
+      font-weight:900;
+    }
+
+    .boardWrap{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      padding:14px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.06);
+    }
+    .board{
+      display:grid;
+      gap:10px;
+    }
+
+    /* 카드 */
+    .card{
+      position:relative;
+      height:110px;
+      perspective:900px;
+      user-select:none;
+    }
+    .cardInner{
+      position:absolute; inset:0;
+      transition: transform .18s ease;
+      transform-style:preserve-3d;
+      border-radius:16px;
+    }
+    .card.flipped .cardInner{ transform: rotateY(180deg); }
+    .face{
+      position:absolute; inset:0;
+      display:flex; align-items:center; justify-content:center;
+      border-radius:16px;
+      border:1px solid var(--line);
+      backface-visibility:hidden;
+      overflow:hidden;
+    }
+    .front{
+      background: linear-gradient(180deg, #ffffff, #f3f4f6);
+      font-size:28px;
+      font-weight:900;
+      color:#9ca3af;
+    }
+    .back{
+      transform: rotateY(180deg);
+      background:#fff;
+      padding:10px;
+      display:flex;
+      flex-direction:column;
+      gap:6px;
+      justify-content:center;
+      text-align:left;
+    }
+    .tag{
+      display:inline-flex; align-items:center; gap:6px;
+      font-size:12px; font-weight:800;
+      width:max-content;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      color:var(--muted);
+      background:#f9fafb;
+    }
+    .tag.hazard{ border-color: rgba(239,68,68,.35); color:#991b1b; background: rgba(239,68,68,.08); }
+    .tag.action{ border-color: rgba(16,185,129,.35); color:#065f46; background: rgba(16,185,129,.08); }
+    .text{
+      font-size:14px;
+      font-weight:800;
+      line-height:1.2;
+      color:var(--ink);
+      display:-webkit-box;
+      -webkit-line-clamp:3;
+      -webkit-box-orient:vertical;
+      overflow:hidden;
+    }
+
+    /* 매치/오답 피드백 */
+    .card.matched .face{
+      border-color: rgba(16,185,129,.45);
+      box-shadow: 0 0 0 2px rgba(16,185,129,.18) inset;
+    }
+    .shake{
+      animation: shake .22s ease-in-out 0s 2;
+    }
+    @keyframes shake{
+      0%{transform: translateX(0)}
+      25%{transform: translateX(-4px)}
+      50%{transform: translateX(4px)}
+      75%{transform: translateX(-3px)}
+      100%{transform: translateX(0)}
+    }
+
+    .footerNote{
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.4;
+    }
+
+    @media (max-width:720px){
+      .card{height:96px}
+      .text{font-size:13px}
+      .hint{width:100%; margin-left:0}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="panel">
+        <div class="stat"><span class="label">시간</span><span class="value" id="time">00:00</span></div>
+        <div class="stat"><span class="label">점수</span><span class="value" id="score">0</span></div>
+        <div class="stat"><span class="label">성공</span><span class="value" id="matched">0</span><span class="label">/</span><span class="value" id="totalPairs">0</span></div>
+        <div class="stat"><span class="label">오답</span><span class="value" id="miss">0</span></div>
+      </div>
+
+      <div class="panel">
+        <div class="stat">
+          <span class="label" style="font-weight:800;">난이도</span>
+          <span class="value">보통 (8쌍)</span>
+        </div>
+        <button class="btn primary" id="startBtn">시작</button>
+
+        <!-- ✅ (1) 더 눈에 띄는 안내문 -->
+        <div class="hint" aria-label="게임 안내">
+          <span class="icon">!</span>
+          카드를 뒤집어 <b>“위험상황 ↔ 적절한 조치”</b>를 짝으로 맞추세요.
+        </div>
+      </div>
+    </div>
+
+    <div class="boardWrap">
+      <!-- ✅ (2) 시작 안내 문구 추가 -->
+      <div class="startNote" id="startNote" role="note" aria-label="시작 안내">
+        <span class="pill">안내</span>
+        시작 버튼을 눌러 시작해주세요.
+      </div>
+
+      <div class="board" id="board" aria-label="매칭 게임 보드"></div>
+
+      <div class="footerNote">
+        점수 방식(기본): <b>기본점수 10,000</b>에서 <b>경과시간(초)×10</b>과 <b>오답×200</b>을 차감합니다. <br/>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // -----------------------------
+  // 1) 데이터: 위험상황 ↔ 적절한 조치 (쌍)
+  // -----------------------------
+  const PAIRS = [
+    { hazard: "바닥에 물기/젖은 바닥", action: "미끄럼 주의 표지 설치 후 즉시 청소" },
+    { hazard: "장시간 연속 키보드 작업", action: "1시간마다 스트레칭 실시" },
+    { hazard: "비상구 앞 적치물", action: "즉시 적치물 제거, 비상통로 상시 확보" },
+    { hazard: "멀티탭 과부하(문어발)", action: "정격 확인 후 분산 사용, 과부하 금지" },
+    { hazard: "박스 과다 적재(시야/낙하)", action: "적재 높이 제한, 무거운 물건은 하단 배치" },
+    { hazard: "무거운 물건 한 번에 운반", action: "장비(끌차) 사용, 2인 운반 및 적정 중량 준수" },
+    { hazard: "화학물질 임의 보관 및 소분", action: "MSDS 비치 및 경고표지 부착" },
+    { hazard: "장비 가드/덮개 개방", action: "작업 전 정지·차단, 가드 복구 후 가동" },
+    { hazard: "단독 사다리 작업으로 균형 상실 위험", action: "아웃트리거 설치 및 2인1조작업" },
+    { hazard: "통로에 폐기물/자재 방치", action: "정리정돈 실시, 자재 지정장소 보관" },
+    { hazard: "캐비닛 위 물건 꺼내려 의자•박스 위 작업", action: "안정된 사다리 또는 작업발판 사용" },
+    { hazard: "장시간 고개 숙인 모니터 사용(거북목)", action: "모니터 눈높이 조정 및 자세 교정" },
+  ];
+
+  // -----------------------------
+  // 2) DOM
+  // -----------------------------
+  const boardEl = document.getElementById("board");
+  const timeEl = document.getElementById("time");
+  const scoreEl = document.getElementById("score");
+  const matchedEl = document.getElementById("matched");
+  const totalPairsEl = document.getElementById("totalPairs");
+  const missEl = document.getElementById("miss");
+  const startBtn = document.getElementById("startBtn");
+  const startNoteEl = document.getElementById("startNote");
+
+  // -----------------------------
+  // 3) 상태
+  // -----------------------------
+  let deck = [];
+  let first = null;
+  let second = null;
+  let lock = false;
+
+  let matchedPairs = 0;
+  let totalPairs = 0;
+  let misses = 0;
+
+  let startTs = 0;
+  let timerId = null;
+  let running = false;
+
+  // 점수 파라미터
+  const BASE_SCORE = 10000;
+  const TIME_PENALTY_PER_SEC = 10;
+  const MISS_PENALTY = 200;
+
+  // 난이도 고정: 보통(8쌍)
+  const FIXED_PAIR_COUNT = 8;
+
+  // -----------------------------
+  // 4) 유틸
+  // -----------------------------
+  function shuffle(arr){
+    for(let i = arr.length - 1; i > 0; i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function pad2(n){ return String(n).padStart(2,"0"); }
+  function formatTime(ms){
+    const s = Math.floor(ms/1000);
+    const m = Math.floor(s/60);
+    const r = s % 60;
+    return `${pad2(m)}:${pad2(r)}`;
+  }
+
+  function calcScore(){
+    const elapsedSec = running ? Math.floor((Date.now() - startTs)/1000) : 0;
+    return Math.max(0, BASE_SCORE - (elapsedSec * TIME_PENALTY_PER_SEC) - (misses * MISS_PENALTY));
+  }
+
+  function updateHUD(){
+    const elapsedMs = running ? (Date.now() - startTs) : 0;
+    timeEl.textContent = formatTime(elapsedMs);
+    scoreEl.textContent = String(calcScore());
+    matchedEl.textContent = String(matchedPairs);
+    totalPairsEl.textContent = String(totalPairs);
+    missEl.textContent = String(misses);
+  }
+
+  function setGridCols(cardCount){
+    // 16(8쌍): 4x4
+    boardEl.style.gridTemplateColumns = `repeat(4, minmax(0, 1fr))`;
+  }
+
+  // -----------------------------
+  // 5) 덱 생성
+  // -----------------------------
+  function buildDeck(){
+    const pairCount = FIXED_PAIR_COUNT;
+
+    const picked = shuffle(PAIRS.slice()).slice(0, pairCount);
+
+    const cards = [];
+    picked.forEach((p, idx) => {
+      const pairId = `p${idx}`;
+      cards.push({ id: `${pairId}-h`, pairId, kind:"hazard", text: p.hazard });
+      cards.push({ id: `${pairId}-a`, pairId, kind:"action", text: p.action });
+    });
+
+    deck = shuffle(cards);
+    totalPairs = pairCount;
+    matchedPairs = 0;
+    misses = 0;
+
+    totalPairsEl.textContent = String(totalPairs);
+    matchedEl.textContent = "0";
+    missEl.textContent = "0";
+
+    setGridCols(deck.length);
+  }
+
+  // -----------------------------
+  // 6) 렌더
+  // -----------------------------
+  function render(){
+    boardEl.innerHTML = "";
+    deck.forEach(card => {
+      const el = document.createElement("div");
+      el.className = "card";
+      el.setAttribute("role","button");
+      el.setAttribute("tabindex","0");
+      el.dataset.id = card.id;
+      el.dataset.pairId = card.pairId;
+      el.dataset.kind = card.kind;
+      el.dataset.matched = "0";
+
+      el.innerHTML = `
+        <div class="cardInner">
+          <div class="face front" aria-label="카드 앞면">?</div>
+          <div class="face back" aria-label="카드 뒷면">
+            <div class="tag ${card.kind === "hazard" ? "hazard" : "action"}">
+              ${card.kind === "hazard" ? "위험상황" : "적절한 조치"}
+            </div>
+            <div class="text">${escapeHtml(card.text)}</div>
+          </div>
+        </div>
+      `;
+
+      el.addEventListener("click", () => onFlip(el));
+      el.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onFlip(el); }
+      });
+
+      boardEl.appendChild(el);
+    });
+  }
+
+  function escapeHtml(str){
+    return str.replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+    }[m]));
+  }
+
+  // -----------------------------
+  // 7) 게임 로직
+  // -----------------------------
+  function startGame(){
+    // 시작 안내 문구 숨김
+    if (startNoteEl) startNoteEl.style.display = "none";
+
+    stopTimer();
+    buildDeck();
+    render();
+    first = null; second = null; lock = false;
+
+    startTs = Date.now();
+    running = true;
+    timerId = setInterval(updateHUD, 250);
+    updateHUD();
+  }
+
+  function stopTimer(){
+    running = false;
+    if (timerId) clearInterval(timerId);
+    timerId = null;
+  }
+
+  function onFlip(cardEl){
+    if (!running) return;
+    if (lock) return;
+    if (cardEl.dataset.matched === "1") return;
+    if (cardEl === first) return;
+
+    cardEl.classList.add("flipped");
+
+    if (!first){
+      first = cardEl;
+      return;
+    }
+
+    second = cardEl;
+    lock = true;
+
+    const samePair = first.dataset.pairId === second.dataset.pairId;
+    const differentKind = first.dataset.kind !== second.dataset.kind;
+
+    if (samePair && differentKind){
+      first.dataset.matched = "1";
+      second.dataset.matched = "1";
+      first.classList.add("matched");
+      second.classList.add("matched");
+
+      matchedPairs += 1;
+      first = null;
+      second = null;
+      lock = false;
+      updateHUD();
+
+      if (matchedPairs === totalPairs){
+        finishGame();
+      }
+    } else {
+      misses += 1;
+      updateHUD();
+
+      first.classList.add("shake");
+      second.classList.add("shake");
+
+      setTimeout(() => {
+        first.classList.remove("shake");
+        second.classList.remove("shake");
+        first.classList.remove("flipped");
+        second.classList.remove("flipped");
+        first = null;
+        second = null;
+        lock = false;
+      }, 520);
+    }
+  }
+
+  function finishGame(){
+    stopTimer();
+    const finalScore = calcScore();
+    const elapsed = formatTime(Date.now() - startTs);
+
+    setTimeout(() => {
+      alert(`🎉 완료!\n- 시간: ${elapsed}\n- 오답: ${misses}회\n- 최종 점수: ${finalScore}점`);
+    }, 50);
+  }
+
+  // -----------------------------
+  // 8) 이벤트 바인딩
+  // -----------------------------
+  startBtn.addEventListener("click", startGame);
+
+  // 초기 렌더(시작 전 덱만 세팅)
+  buildDeck();
+  render();
+  updateHUD();
+})();
+</script>
+</body>
+</html>
